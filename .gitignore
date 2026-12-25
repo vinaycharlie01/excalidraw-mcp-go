@@ -1,0 +1,9 @@
+/dist/
+coverage.out
+*.log
+.env
+.env.*
+!.env.example
+*.token
+sbom.spdx.json
+.goreleaser/
