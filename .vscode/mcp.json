@@ -1,0 +1,11 @@
+{
+  // Open this folder in VS Code, then start "excalidraw" from "MCP: List Servers".
+  "servers": {
+    "excalidraw": {
+      "type": "stdio",
+      "command": "go",
+      "args": ["run", "${workspaceFolder}/cmd/server"],
+      "env": { "LOG_LEVEL": "debug", "LOG_FORMAT": "text" }
+    }
+  }
+}

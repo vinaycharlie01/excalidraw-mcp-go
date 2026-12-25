@@ -1,0 +1,15 @@
+excalidraw-mcp-go
+
+This product is a Go port of excalidraw-mcp
+(https://github.com/excalidraw/excalidraw-mcp), which its README and
+package.json declare to be under the MIT License. These parts derive from it:
+
+  - web/ui/                                 the interactive viewer
+  - internal/adapter/primary/mcp/guide.md   the element format reference
+  - the encrypted share-link format and the MCP tool contract
+
+It bundles the MCP Apps SDK, @modelcontextprotocol/ext-apps 0.4.2
+(web/third_party/ext-apps.js); see web/third_party/ext-apps.LICENSE.
+
+The character widths in internal/domain/diagram/text.go were measured from the
+Excalifont typeface published with Excalidraw. The font itself is not included.
