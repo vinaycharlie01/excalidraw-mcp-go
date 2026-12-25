@@ -214,32 +214,28 @@ func centerText(text, container Element) {
 	text["y"] = c.Y - text.Num("height", 0)/2
 }
 
-// midpoint returns the point halfway along a linear element.
+// midpoint returns where the editor puts the label of a linear element: on the
+// middle point, or in the middle of the middle segment.
 func midpoint(e Element) Point {
-	pts := e.Points()
-	if len(pts) == 0 {
+	pts := absolutePoints(e)
+	n := len(pts)
+	if n == 0 {
 		return e.Bounds().Center()
 	}
-	total := 0.0
-	for i := 1; i < len(pts); i++ {
-		total += dist(pts[i-1], pts[i])
+	if n%2 == 1 {
+		return pts[n/2]
 	}
-	at, left := pts[0], total/2
-	for i := 1; i < len(pts); i++ {
-		d := dist(pts[i-1], pts[i])
-		if d > 0 && left <= d {
-			t := left / d
-			at = Point{X: pts[i-1].X + (pts[i].X-pts[i-1].X)*t, Y: pts[i-1].Y + (pts[i].Y-pts[i-1].Y)*t}
-
-			break
-		}
-		left -= d
+	a, b := pts[n/2-1], pts[n/2]
+	mid := Point{X: (a.X + b.X) / 2, Y: (a.Y + b.Y) / 2}
+	if _, round := e["roundness"].(map[string]any); round && n > 2 {
+		// The middle of the Catmull-Rom segment between a and b.
+		before, after := pts[n/2-2], pts[n/2+1]
+		mid.X += (a.X + b.X - before.X - after.X) / 16
+		mid.Y += (a.Y + b.Y - before.Y - after.Y) / 16
 	}
 
-	return Point{X: e.Num("x", 0) + at.X, Y: e.Num("y", 0) + at.Y}
+	return mid
 }
-
-func dist(a, b Point) float64 { return math.Hypot(a.X-b.X, a.Y-b.Y) }
 
 // linkBindings records arrows and bound text in the boundElements of their
 // target, and clears bindings whose target does not exist.

@@ -22,7 +22,7 @@ const (
 )
 
 // Colors a node can be given by name.
-var Colors = []string{"blue", "green", "orange", "purple", "red", "yellow", "teal", "pink"}
+var Colors = []string{"blue", "green", "orange", "purple", "red", "yellow", "teal", "pink", "gray"}
 
 type paint struct{ fill, stroke string }
 
@@ -35,6 +35,7 @@ var palette = map[string]paint{
 	"yellow": {"#fff3bf", "#f59e0b"},
 	"teal":   {"#c3fae8", "#06b6d4"},
 	"pink":   {"#eebefa", "#ec4899"},
+	"gray":   {"#e9ecef", "#868e96"},
 }
 
 var zonePaints = []paint{
@@ -82,21 +83,21 @@ type Graph struct {
 
 func (g *Graph) validate() error {
 	if len(g.Nodes) == 0 {
-		return Invalidf("the graph has no nodes")
+		return Invalidf("There is nothing to draw yet. Give at least one node, or an edge such as {\"from\":\"User\",\"to\":\"Website\"}.")
 	}
 	if len(g.Nodes) > MaxNodes || len(g.Edges) > MaxEdges || len(g.Groups) > MaxNodes {
-		return Invalidf("the graph is too large: at most %d nodes, %d groups and %d edges", MaxNodes, MaxNodes, MaxEdges)
+		return Invalidf("This is too much for one readable picture: the limit is %d nodes, %d groups and %d edges. Split it into several diagrams.", MaxNodes, MaxNodes, MaxEdges)
 	}
 	switch g.Direction {
 	case "", DirectionDown, DirectionUp, DirectionRight, DirectionLeft:
 	default:
-		return Invalidf("unknown direction %q; use TB, BT, LR or RL", g.Direction)
+		return Invalidf("I don't know the direction %q. Use down, up, right or left.", g.Direction)
 	}
 	parent := map[string]string{}
 	ids := map[string]bool{}
 	for _, gr := range g.Groups {
 		if gr.ID == "" || ids[gr.ID] {
-			return Invalidf("group id %q is empty or used twice", gr.ID)
+			return Invalidf("Every group needs its own id, but %q is empty or used twice.", gr.ID)
 		}
 		ids[gr.ID] = true
 		parent[gr.ID] = gr.Parent
@@ -113,7 +114,7 @@ func (g *Graph) validate() error {
 	}
 	for _, n := range g.Nodes {
 		if n.ID == "" || ids[n.ID] {
-			return Invalidf("node id %q is empty or used twice", n.ID)
+			return Invalidf("Every node needs its own id, but %q is empty or used twice.", n.ID)
 		}
 		if _, ok := parent[n.Group]; n.Group != "" && !ok {
 			return Invalidf("node %q is in unknown group %q", n.ID, n.Group)
@@ -124,7 +125,7 @@ func (g *Graph) validate() error {
 		switch n.Shape {
 		case "", TypeRectangle, TypeEllipse, TypeDiamond:
 		default:
-			return Invalidf("node %q has unknown shape %q; use rectangle, ellipse or diamond", n.ID, n.Shape)
+			return Invalidf("I don't know the shape %[2]q of %[1]q. Use rectangle (box), ellipse (circle) or diamond (decision).", n.ID, n.Shape)
 		}
 		ids[n.ID] = true
 	}
@@ -135,7 +136,7 @@ func (g *Graph) validate() error {
 		switch e.Style {
 		case "", "solid", "dashed", "dotted":
 		default:
-			return Invalidf("edge %d has unknown style %q; use solid, dashed or dotted", i, e.Style)
+			return Invalidf("I don't know the line style %[2]q of connection %[1]d. Use solid, dashed or dotted.", i+1, e.Style)
 		}
 	}
 
@@ -158,8 +159,13 @@ const (
 )
 
 // Layout validates the graph, places it in layers and returns the elements,
-// ordered so each arrow follows the boxes it connects.
+// ordered so each arrow follows the boxes it connects. Everyday words are fine:
+// see friendly.
 func (g *Graph) Layout() ([]Element, error) {
+	g, err := g.friendly()
+	if err != nil {
+		return nil, err
+	}
 	if err := g.validate(); err != nil {
 		return nil, err
 	}

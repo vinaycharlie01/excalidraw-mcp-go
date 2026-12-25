@@ -2,7 +2,6 @@ package toolkit
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"testing"
@@ -18,17 +17,20 @@ func TestWrap(t *testing.T) {
 
 		return ""
 	}
-	for want, err := range map[string]error{
-		CodeNotFound:     fmt.Errorf("x: %w", errKnown),
-		CodeTimeout:      fmt.Errorf("x: %w", context.DeadlineExceeded),
-		CodeUpstream:     errors.New(`say "hi"`),
-		CodeInvalidInput: fmt.Errorf("x: %w", Invalid("bad %d", 1)),
-	} {
-		var env struct {
-			Error ToolError `json:"error"`
-		}
-		if jsonErr := json.Unmarshal([]byte(Wrap(err, classify).Error()), &env); jsonErr != nil || env.Error.Code != want || env.Error.Message == "" {
-			t.Errorf("Wrap(%v) = %+v, %v; want code %s", err, env, jsonErr, want)
+	tests := []struct {
+		err        error
+		code, text string
+	}{
+		{fmt.Errorf("the page was %w", errKnown), CodeNotFound, "The page was known."},
+		{fmt.Errorf("x: %w", context.DeadlineExceeded), CodeTimeout, "That took too long. Please try again in a moment. (x: context deadline exceeded)"},
+		{errors.New("offline"), CodeUpstream, "Something outside this server failed, so trying again may help. (offline)"},
+		{fmt.Errorf("x: %w", Invalid("Bad %d!", 1)), CodeInvalidInput, "Bad 1!"},
+		{Invalid(""), CodeInvalidInput, ""},
+	}
+	for _, tt := range tests {
+		te, ok := errors.AsType[*ToolError](Wrap(tt.err, classify))
+		if !ok || te.Code != tt.code || te.Error() != tt.text {
+			t.Errorf("Wrap(%v) = %+v %q, want %s %q", tt.err, te, te, tt.code, tt.text)
 		}
 	}
 	if Wrap(nil, nil) != nil {

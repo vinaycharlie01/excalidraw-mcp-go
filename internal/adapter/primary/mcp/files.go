@@ -17,7 +17,7 @@ func (t *Tools) registerFiles(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:  "export_diagram",
 		Title: "Export Diagram",
-		Description: "Exports a saved diagram as an .excalidraw file (opens in excalidraw.com, Obsidian and VS Code) or as SVG with clean outlines. " +
+		Description: "Exports a saved diagram as an .excalidraw file (opens in excalidraw.com, Obsidian and VS Code) or as a hand-drawn SVG picture that looks exactly like Excalidraw's own export. " +
 			"Returns the content, or writes it to the server's export directory when fileName is given.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: false, DestructiveHint: ptr(false), OpenWorldHint: ptr(false)},
 	}, t.export)
@@ -71,7 +71,7 @@ func (t *Tools) export(ctx context.Context, _ *mcp.CallToolRequest, in exportInp
 		return nil, nil, wrap(err)
 	}
 	if e.Location != "" {
-		return text(fmt.Sprintf("Wrote %s", e.Location)), nil, nil
+		return text(fmt.Sprintf("Saved to %s", e.Location)), nil, nil
 	}
 
 	return text(e.Content), nil, nil
@@ -91,7 +91,7 @@ func (t *Tools) share(ctx context.Context, _ *mcp.CallToolRequest, in checkpoint
 		return nil, nil, wrap(err)
 	}
 
-	return nil, &shareOutput{URL: url}, nil
+	return text(fmt.Sprintf("Here is the link: %s\nAnyone who has it can open the diagram, so tell the user to share it only with people who may see it.", url)), &shareOutput{URL: url}, nil
 }
 
 func (t *Tools) deleteCheckpoint(ctx context.Context, _ *mcp.CallToolRequest, in checkpointInput) (*mcp.CallToolResult, any, error) {
@@ -99,7 +99,7 @@ func (t *Tools) deleteCheckpoint(ctx context.Context, _ *mcp.CallToolRequest, in
 		return nil, nil, wrap(err)
 	}
 
-	return text("Deleted " + in.CheckpointID), nil, nil
+	return text(fmt.Sprintf("The diagram %q is deleted for good.", in.CheckpointID)), nil, nil
 }
 
 type documentInput struct {

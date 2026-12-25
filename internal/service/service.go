@@ -19,8 +19,8 @@ import (
 
 // Errors for features the deployment did not enable.
 var (
-	ErrListingDisabled = errors.New("listing checkpoints is not available on this server")
-	ErrExportDisabled  = errors.New("writing files is disabled: set EXCALIDRAW_EXPORT_DIR, or omit fileName to get the content")
+	ErrListingDisabled = errors.New("this server does not list saved diagrams, because several people may use it. Use the id you got when the diagram was drawn")
+	ErrExportDisabled  = errors.New("this server may not write files. Leave out fileName to get the content here, or ask whoever runs the server to set EXCALIDRAW_EXPORT_DIR")
 )
 
 // Deps are the secondary ports the service drives.
@@ -57,7 +57,7 @@ var reCheckpointID = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
 
 func checkID(id string) error {
 	if !reCheckpointID.MatchString(id) {
-		return diagram.Invalidf("invalid checkpoint id %.80q: use up to 64 letters, digits, hyphens or underscores", id)
+		return diagram.Invalidf("%.80q is not a diagram id. Ids have up to 64 letters, digits, hyphens or underscores.", id)
 	}
 
 	return nil
@@ -69,7 +69,7 @@ func (s *Service) load(ctx context.Context, id string) ([]diagram.Element, error
 	}
 	scene, err := s.deps.Store.Load(ctx, id)
 	if errors.Is(err, port.ErrNotFound) {
-		return nil, fmt.Errorf("checkpoint %q %w: it may have expired or never existed; recreate the diagram from scratch", id, port.ErrNotFound)
+		return nil, fmt.Errorf("the saved diagram %q was %w. It may have expired or been deleted; please draw it again", id, port.ErrNotFound)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("loading checkpoint: %w", err)
@@ -85,7 +85,7 @@ func (s *Service) save(ctx context.Context, els []diagram.Element) (port.View, e
 		return port.View{}, fmt.Errorf("saving checkpoint: %w", err)
 	}
 
-	return port.View{CheckpointID: id}, nil
+	return port.View{CheckpointID: id, Contents: diagram.Describe(els).Count()}, nil
 }
 
 // CreateView resolves a batch of elements against the checkpoint it restores,
@@ -142,7 +142,7 @@ func (s *Service) CreateFromMermaid(ctx context.Context, source string) (port.Vi
 // result as a new one.
 func (s *Service) UpdateElements(ctx context.Context, checkpointID string, updates []diagram.Element, remove []string) (port.View, error) {
 	if len(updates) == 0 && len(remove) == 0 {
-		return port.View{}, diagram.Invalidf("nothing to do: give updates, delete or both")
+		return port.View{}, diagram.Invalidf("There is nothing to change yet. Say what to update, what to delete, or both.")
 	}
 	els, err := s.load(ctx, checkpointID)
 	if err != nil {
@@ -152,14 +152,12 @@ func (s *Service) UpdateElements(ctx context.Context, checkpointID string, updat
 		return port.View{}, err
 	}
 	if len(remove) > 0 {
-		present := make(map[string]bool, len(els))
-		for _, e := range els {
-			present[e.ID()] = true
-		}
+		finder := diagram.NewFinder(els)
 		ids := make(map[string]bool, len(remove))
-		for _, id := range remove {
-			if !present[id] {
-				return port.View{}, diagram.Invalidf("element %q does not exist in this diagram", id)
+		for _, name := range remove {
+			id, err := finder.ID(name)
+			if err != nil {
+				return port.View{}, err
 			}
 			ids[id] = true
 		}
@@ -187,7 +185,7 @@ func (s *Service) ArrangeElements(ctx context.Context, checkpointID string, ids 
 // excalidraw.com share link.
 func (s *Service) ImportDiagram(ctx context.Context, content, url string) (port.Imported, error) {
 	if (content == "") == (url == "") {
-		return port.Imported{}, diagram.Invalidf("give either content or url")
+		return port.Imported{}, diagram.Invalidf("Give either the content of a file or a share link, not both.")
 	}
 	if url != "" {
 		doc, err := s.deps.Sharer.Fetch(ctx, url)
@@ -212,10 +210,10 @@ func (s *Service) ImportDiagram(ctx context.Context, content, url string) (port.
 		kept = append(kept, e)
 	}
 	if images > 0 {
-		out.Warnings = append(out.Warnings, fmt.Sprintf("%d image(s) left out: checkpoints do not store image files", images))
+		out.Warnings = append(out.Warnings, fmt.Sprintf("Images are not supported, so %d of them had to be left out.", images))
 	}
 	if len(kept) == 0 {
-		return port.Imported{}, diagram.Invalidf("the document has no elements to import")
+		return port.Imported{}, diagram.Invalidf("There is nothing to import: the file has no drawable elements.")
 	}
 	out.Elements = len(kept)
 	out.View, err = s.save(ctx, diagram.Frame(kept))
@@ -245,7 +243,7 @@ func (s *Service) Describe(ctx context.Context, checkpointID string) (diagram.Su
 // Validate checks a checkpoint, or elements that were not drawn yet.
 func (s *Service) Validate(ctx context.Context, checkpointID, elements string) ([]diagram.Issue, error) {
 	if (checkpointID == "") == (elements == "") {
-		return nil, diagram.Invalidf("give either checkpointId or elements")
+		return nil, diagram.Invalidf("Give either a saved diagram or the elements to check, not both.")
 	}
 	var els []diagram.Element
 	var err error
@@ -303,18 +301,19 @@ var reFileName = regexp.MustCompile(`^[a-zA-Z0-9_-][a-zA-Z0-9 ._-]{0,99}$`)
 
 // Export renders a checkpoint as a file.
 func (s *Service) Export(ctx context.Context, r port.ExportRequest) (port.Export, error) {
+	r.Format = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(r.Format)), ".")
 	if r.Format == "" {
 		r.Format = port.FormatExcalidraw
 	}
 	if r.Format != port.FormatExcalidraw && r.Format != port.FormatSVG {
-		return port.Export{}, diagram.Invalidf("unknown format %q; use excalidraw or svg", r.Format)
+		return port.Export{}, diagram.Invalidf("I can't export as %q. Use svg for a picture, or excalidraw for a file you can edit.", r.Format)
 	}
 	if r.FileName != "" {
 		if s.deps.Exports == nil {
 			return port.Export{}, ErrExportDisabled
 		}
 		if !reFileName.MatchString(r.FileName) {
-			return port.Export{}, diagram.Invalidf("invalid file name %.120q: use letters, digits, spaces, dots, hyphens and underscores, without a path", r.FileName)
+			return port.Export{}, diagram.Invalidf("%.120q does not work as a file name. Use letters, digits, spaces, dots, hyphens and underscores, without a folder.", r.FileName)
 		}
 		if ext := "." + r.Format; !strings.HasSuffix(r.FileName, ext) {
 			r.FileName += ext
@@ -326,7 +325,7 @@ func (s *Service) Export(ctx context.Context, r port.ExportRequest) (port.Export
 	}
 	var data []byte
 	if r.Format == port.FormatSVG {
-		data, err = s.deps.Renderer.Render(els)
+		data, err = s.deps.Renderer.Render(els, r.FileName != "")
 	} else {
 		data, err = marshalDocument(els)
 	}
@@ -363,10 +362,10 @@ func (s *Service) ShareCheckpoint(ctx context.Context, checkpointID string) (str
 // ShareDocument uploads a document the widget serialized itself.
 func (s *Service) ShareDocument(ctx context.Context, doc string) (string, error) {
 	if len(doc) > diagram.MaxInputBytes {
-		return "", diagram.Invalidf("export data exceeds the %d byte limit", diagram.MaxInputBytes)
+		return "", diagram.Invalidf("The diagram is too big to share (the limit is %d MB).", diagram.MaxInputBytes>>20)
 	}
 	if !json.Valid([]byte(doc)) {
-		return "", diagram.Invalidf("export data is not valid JSON")
+		return "", diagram.Invalidf("The diagram data is not valid JSON.")
 	}
 
 	return s.share(ctx, []byte(doc))

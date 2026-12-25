@@ -94,6 +94,8 @@ func Title(els []Element) string {
 // Change lists the fields of one element that differ.
 type Change struct {
 	ID     string   `json:"id"`
+	Type   string   `json:"type"`
+	Text   string   `json:"text,omitempty"`
 	Fields []string `json:"fields"`
 }
 
@@ -138,7 +140,7 @@ func Compare(before, after []Element) Diff {
 			fields = append(fields, "text")
 		}
 		if len(fields) > 0 {
-			d.Changed = append(d.Changed, Change{ID: e.ID(), Fields: fields})
+			d.Changed = append(d.Changed, Change{ID: e.ID(), Type: e.Type(), Text: labels[1][e.ID()], Fields: fields})
 		}
 	}
 

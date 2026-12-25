@@ -12,4 +12,28 @@ It bundles the MCP Apps SDK, @modelcontextprotocol/ext-apps 0.4.2
 (web/third_party/ext-apps.js); see web/third_party/ext-apps.LICENSE.
 
 The character widths in internal/domain/diagram/text.go were measured from the
-Excalifont typeface published with Excalidraw. The font itself is not included.
+Excalifont typeface published with Excalidraw. Excalifont, Copyright (c) 2024 by
+Excalidraw, is included in internal/adapter/secondary/svg/fonts under the SIL
+Open Font License 1.1; see OFL.txt there.
+
+internal/adapter/secondary/svg is a Go port of parts of these MIT-licensed
+projects:
+
+  - rough.js 4.6.4, Copyright (c) 2019 Preet Shihn, with its packages
+    hachure-fill, points-on-curve, points-on-path and path-data-parser
+  - Excalidraw 0.18.0, Copyright (c) 2020 Excalidraw
+
+The MIT License: permission is hereby granted, free of charge, to any person
+obtaining a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including without
+limitation the rights to use, copy, modify, merge, publish, distribute,
+sublicense, and/or sell copies of the Software, and to permit persons to whom
+the Software is furnished to do so, subject to the following conditions: the
+above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS
+IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE
+FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR
+THE USE OR OTHER DEALINGS IN THE SOFTWARE.

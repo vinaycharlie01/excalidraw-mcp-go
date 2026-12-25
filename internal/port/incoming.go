@@ -11,6 +11,8 @@ import (
 // View is a diagram that was just saved.
 type View struct {
 	CheckpointID string
+	// Contents says what was drawn, e.g. "3 rectangles and 2 arrows".
+	Contents string
 	// Hint is advice for the next call, or "".
 	Hint string
 }

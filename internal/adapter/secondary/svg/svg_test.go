@@ -22,7 +22,7 @@ func TestRender(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := Renderer{}.Render(els)
+	out, err := Renderer{}.Render(els, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ func TestRender(t *testing.T) {
 			t.Errorf("text %q is missing in %q", want, text)
 		}
 	}
-	if _, err := (Renderer{}).Render(nil); err == nil {
+	if _, err := (Renderer{}).Render(nil, false); err == nil {
 		t.Error("an empty diagram was rendered")
 	}
 }

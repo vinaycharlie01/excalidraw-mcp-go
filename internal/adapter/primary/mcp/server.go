@@ -28,9 +28,12 @@ const (
 	viewerCDN = "https://esm.sh"
 )
 
-const instructions = "Draws hand-drawn style Excalidraw diagrams. Call read_me once before create_view. " +
+const instructions = "Draws hand-drawn style Excalidraw diagrams. " +
+	"For flowcharts, architectures and processes start with create_graph or create_from_mermaid: they place everything themselves. " +
+	"For free-form pictures call read_me once, then create_view. " +
 	"Every drawing tool returns a checkpointId; pass it to the other tools to inspect, edit, export or share that diagram. " +
-	"Errors are JSON: {\"error\":{\"code\",\"message\"}}."
+	"Label things in plain words the user would use, keep one idea per diagram, and talk to the user about what the picture shows, not about ids, coordinates or JSON. " +
+	"When a tool reports a problem, fix what it says and try again before asking the user."
 
 // Options configures the server.
 type Options struct {
@@ -58,6 +61,7 @@ func NewServer(d port.Diagrams, o Options) *mcp.Server {
 	t.registerInspect(s)
 	t.registerFiles(s)
 	t.registerViewer(s)
+	registerPrompts(s)
 
 	return s
 }
@@ -101,7 +105,7 @@ func text(s string) *mcp.CallToolResult {
 	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: s}}}
 }
 
-// classify maps application errors to error-envelope codes.
+// classify maps application errors to kinds of tool errors.
 func classify(err error) string {
 	if _, ok := errors.AsType[*diagram.InvalidError](err); ok {
 		return toolkit.CodeInvalidInput

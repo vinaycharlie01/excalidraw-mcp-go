@@ -43,9 +43,10 @@ type Sharer interface {
 	Fetch(ctx context.Context, url string) ([]byte, error)
 }
 
-// Renderer draws elements as an image document.
+// Renderer draws elements as an image document. With embedFonts the image
+// carries its fonts and looks the same everywhere, but is much larger.
 type Renderer interface {
-	Render(els []diagram.Element) ([]byte, error)
+	Render(els []diagram.Element, embedFonts bool) ([]byte, error)
 }
 
 // ExportSink stores an exported file and returns where it went.

@@ -1,14 +1,16 @@
-// Package toolkit holds the error envelope every MCP tool returns.
+// Package toolkit holds the error every MCP tool returns.
 package toolkit
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
-// Error codes returned in the error envelope.
+// Kinds of errors.
 const (
 	CodeInvalidInput  = "invalid_input"
 	CodeNotFound      = "not_found"
@@ -18,17 +20,36 @@ const (
 	CodeUpstream      = "upstream_error"
 )
 
-// ToolError is the error every tool returns. Its message is a JSON envelope
-// {"error":{"code":"...","message":"..."}} so clients can parse it.
+// ToolError is the error every tool returns. People read its message, so it is
+// a plain sentence; the code is for the server's own use.
 type ToolError struct {
-	Code    string `json:"code"`
-	Message string `json:"message"`
+	Code    string
+	Message string
 }
 
 func (e *ToolError) Error() string {
-	b, _ := json.Marshal(map[string]*ToolError{"error": e}) // two strings always marshal
+	switch e.Code {
+	case CodeTimeout:
+		return "That took too long. Please try again in a moment. (" + e.Message + ")"
+	case CodeUpstream:
+		return "Something outside this server failed, so trying again may help. (" + e.Message + ")"
+	}
 
-	return string(b)
+	return sentence(e.Message)
+}
+
+// sentence starts s with a capital letter and ends it with a period.
+func sentence(s string) string {
+	first, size := utf8.DecodeRuneInString(s)
+	if size == 0 {
+		return s
+	}
+	s = string(unicode.ToUpper(first)) + s[size:]
+	if !strings.ContainsAny(s[len(s)-1:], ".!?") {
+		s += "."
+	}
+
+	return s
 }
 
 // Invalid returns an invalid_input error.

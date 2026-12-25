@@ -5,6 +5,7 @@ package diagram
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"strconv"
@@ -184,14 +185,14 @@ func pointList(points ...Point) []any {
 // Parse decodes a JSON array of elements.
 func Parse(raw string) ([]Element, error) {
 	if len(raw) > MaxInputBytes {
-		return nil, Invalidf("elements input exceeds the %d byte limit; reduce the number of elements or use checkpoints to build incrementally", MaxInputBytes)
+		return nil, Invalidf("The diagram is too big (the limit is %d MB). Draw it in steps: start each call with a restoreCheckpoint element.", MaxInputBytes>>20)
 	}
 	var els []Element
 	if err := json.Unmarshal([]byte(raw), &els); err != nil {
-		return nil, Invalidf("invalid JSON in elements: %v; send a JSON array of objects without comments or trailing commas", err)
+		return nil, badJSON(raw, err)
 	}
 	if els == nil {
-		return nil, Invalidf("elements must be a JSON array")
+		return nil, Invalidf("The elements must be a JSON array, like [{\"type\":\"rectangle\",\"id\":\"a\",\"x\":0,\"y\":0,\"width\":160,\"height\":70}].")
 	}
 	if err := checkObjects(els); err != nil {
 		return nil, err
@@ -200,17 +201,30 @@ func Parse(raw string) ([]Element, error) {
 	return els, nil
 }
 
+// badJSON points at the place where raw stops being valid JSON.
+func badJSON(raw string, err error) error {
+	syntax, ok := errors.AsType[*json.SyntaxError](err)
+	if !ok {
+		return Invalidf("The diagram data has the wrong form: %v.", err)
+	}
+	const around = 30
+	at := int(min(syntax.Offset, int64(len(raw))))
+	near := strings.ToValidUTF8(raw[max(0, at-around):at], "")
+
+	return Invalidf("The diagram data is not valid JSON: %v, right after %q. Check for a missing or extra comma, a comment or an open quote there.", err, near)
+}
+
 // ParseScene decodes a {"elements": [...]} object.
 func ParseScene(raw string) (Scene, error) {
 	if len(raw) > MaxInputBytes {
-		return Scene{}, Invalidf("checkpoint data exceeds the %d byte limit", MaxInputBytes)
+		return Scene{}, Invalidf("The diagram is too big (the limit is %d MB).", MaxInputBytes>>20)
 	}
 	var s Scene
 	if err := json.Unmarshal([]byte(raw), &s); err != nil {
-		return Scene{}, Invalidf("invalid checkpoint data: %v", err)
+		return Scene{}, badJSON(raw, err)
 	}
 	if s.Elements == nil {
-		return Scene{}, Invalidf("checkpoint data must contain an elements array")
+		return Scene{}, Invalidf("This is not an Excalidraw diagram: it has no elements list.")
 	}
 
 	return s, checkObjects(s.Elements)

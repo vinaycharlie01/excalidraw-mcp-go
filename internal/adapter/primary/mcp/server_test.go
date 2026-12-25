@@ -1,7 +1,6 @@
 package mcp
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"slices"
@@ -166,24 +165,60 @@ func TestTools_Errors(t *testing.T) {
 	tests := []struct {
 		tool string
 		args map[string]any
-		code string
+		want string
 	}{
-		{"create_view", map[string]any{"elements": "[oops"}, "invalid_input"},
-		{"create_from_mermaid", map[string]any{"source": "pie"}, "invalid_input"},
-		{"create_graph", map[string]any{"nodes": []any{}}, "invalid_input"},
-		{"describe_diagram", map[string]any{"checkpointId": "nope"}, "not_found"},
-		{"describe_diagram", map[string]any{"checkpointId": "nope", "limit": -1}, "invalid_input"},
-		{"import_diagram", map[string]any{"url": "http://localhost/"}, "invalid_input"},
-		{"export_diagram", map[string]any{"checkpointId": view["checkpointId"], "fileName": "x"}, "not_configured"},
-		{"share_diagram", map[string]any{"checkpointId": view["checkpointId"]}, "upstream_error"},
+		{"create_view", map[string]any{"elements": "[oops"}, "not valid JSON"},
+		{"create_from_mermaid", map[string]any{"source": "pie"}, "flowchart"},
+		{"create_graph", map[string]any{"nodes": []any{}}, "There is nothing to draw yet."},
+		{"describe_diagram", map[string]any{"checkpointId": "nope"}, "draw it again."},
+		{"describe_diagram", map[string]any{"checkpointId": "nope", "limit": -1}, "Limit must be between"},
+		{"import_diagram", map[string]any{"url": "http://localhost/"}, "share link"},
+		{"export_diagram", map[string]any{"checkpointId": view["checkpointId"], "fileName": "x"}, "may not write files"},
+		{"share_diagram", map[string]any{"checkpointId": view["checkpointId"]}, "trying again may help"},
 	}
 	for _, tt := range tests {
 		text, _, isError := call(t, cs, tt.tool, tt.args)
-		var env struct {
-			Error struct{ Code, Message string }
+		if !isError || !strings.Contains(text, tt.want) || strings.HasPrefix(text, "{") {
+			t.Errorf("%s(%v) = %q, want a sentence with %q", tt.tool, tt.args, text, tt.want)
 		}
-		if err := json.Unmarshal([]byte(text), &env); !isError || err != nil || env.Error.Code != tt.code || env.Error.Message == "" {
-			t.Errorf("%s(%v) = %q, want code %s", tt.tool, tt.args, text, tt.code)
+	}
+}
+
+// TestTools_PlainWords uses the tools with names instead of ids and codes.
+func TestTools_PlainWords(t *testing.T) {
+	t.Parallel()
+	cs := connect(t, true)
+	text, out, isError := call(t, cs, "create_graph", map[string]any{
+		"direction": "left to right",
+		"edges":     []any{map[string]any{"from": "Customer", "to": "Shop", "label": "orders"}},
+	})
+	if isError || !strings.Contains(text, "2 rectangles and 1 arrow") {
+		t.Fatalf("create_graph = %s", text)
+	}
+	before := out["checkpointId"]
+	_, out, _ = call(t, cs, "update_elements", map[string]any{"checkpointId": before, "updates": []any{map[string]any{"id": "shop", "color": "light green"}}})
+	if text, _, _ = call(t, cs, "compare_diagrams", map[string]any{"before": before, "after": out["checkpointId"]}); !strings.Contains(text, `"Shop" was recolored`) {
+		t.Errorf("compare = %s", text)
+	}
+	if text, _, _ = call(t, cs, "describe_diagram", map[string]any{"checkpointId": before}); !strings.Contains(text, `"Customer" → "Shop", labeled "orders"`) {
+		t.Errorf("describe = %s", text)
+	}
+}
+
+func TestPrompts(t *testing.T) {
+	t.Parallel()
+	cs := connect(t, true)
+	list, err := cs.ListPrompts(t.Context(), nil)
+	if err != nil || len(list.Prompts) != len(prompts) {
+		t.Fatalf("ListPrompts = %v, %v", list, err)
+	}
+	for _, p := range list.Prompts {
+		r, err := cs.GetPrompt(t.Context(), &mcp.GetPromptParams{Name: p.Name, Arguments: map[string]string{"what": "tea making"}})
+		if err != nil || len(r.Messages) != 1 {
+			t.Errorf("%s: %v, %v", p.Name, r, err)
 		}
+	}
+	if _, err := cs.GetPrompt(t.Context(), &mcp.GetPromptParams{Name: "draw"}); err == nil {
+		t.Error("draw works without a description")
 	}
 }

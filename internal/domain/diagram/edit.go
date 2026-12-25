@@ -12,27 +12,33 @@ var lockedFields = []string{"type", "containerId"}
 // numericFields must stay numbers, or the element would silently draw at 0.
 var numericFields = []string{"x", "y", "width", "height", "angle", "opacity", "fontSize", "strokeWidth", "roughness"}
 
-// ApplyUpdates merges each patch into the element with the same id. A null
+// ApplyUpdates merges each patch into the element its id, or the text on it,
+// names. A null
 // value removes the field. "text" on a shape or arrow edits its label. Labels
 // and arrows attached to a changed element follow it.
 func ApplyUpdates(els []Element, patches []Element) ([]Element, error) {
 	out := slices.Clone(els)
 	index := indexByID(out)
 	changed := map[string]bool{}
-	for i, p := range patches {
-		id := p.ID()
-		at, ok := index[id]
-		if id == "" || !ok {
-			return nil, Invalidf("update %d: element %q does not exist in this diagram", i, id)
+	finder := NewFinder(els)
+	for _, p := range patches {
+		name := p.ID()
+		id, err := finder.ID(name)
+		if err != nil {
+			return nil, err
+		}
+		at := index[id]
+		if p, err = friendlyPatch(out[at], p); err != nil {
+			return nil, err
 		}
 		for _, f := range lockedFields {
 			if p.Has(f) {
-				return nil, Invalidf("update %d: %s cannot be changed; delete the element and add a new one", i, f)
+				return nil, Invalidf("The %s of %q cannot be changed. Delete it and add a new element instead.", f, name)
 			}
 		}
 		for _, f := range numericFields {
 			if _, isNumber := p[f].(float64); p[f] != nil && !isNumber {
-				return nil, Invalidf("update %d: %s must be a number", i, f)
+				return nil, Invalidf("The %s of %q must be a number.", f, name)
 			}
 		}
 		e := out[at].Clone()
@@ -42,7 +48,7 @@ func ApplyUpdates(els []Element, patches []Element) ([]Element, error) {
 			case k == "text" && e.Type() != TypeText:
 				text, isString := v.(string)
 				if !isString {
-					return nil, Invalidf("update %d: text must be a string", i)
+					return nil, Invalidf("The text of %q must be plain text.", name)
 				}
 				setLabel(out, e, text)
 			case v == nil:
@@ -219,31 +225,40 @@ type ArrangeOptions struct {
 	Gap     float64
 }
 
-// Arrange moves the elements in ids into line. Attached labels and arrows
+// Arrange moves the elements in ids, which may also be the texts on them, into
+// line. Attached labels and arrows
 // follow.
 func Arrange(els []Element, ids []string, action string, o ArrangeOptions) ([]Element, error) {
-	if !slices.Contains(ArrangeActions, action) {
-		return nil, Invalidf("unknown action %q; use one of %s", action, strings.Join(ArrangeActions, ", "))
+	action = strings.ReplaceAll(plain(action), " ", "_")
+	if w, ok := actionWords[action]; ok {
+		action = w
 	}
+	if !slices.Contains(ArrangeActions, action) {
+		return nil, Invalidf("I don't know how to %q.%s Use one of: %s.", action, didYouMean(action, ArrangeActions), strings.Join(ArrangeActions, ", "))
+	}
+	finder := NewFinder(els)
+	ids = slices.Clone(ids)
 	index := indexByID(els)
 	boxes := make([]Bounds, 0, len(ids))
 	seen := map[string]bool{}
-	for _, id := range ids {
-		at, ok := index[id]
-		if !ok {
-			return nil, Invalidf("element %q does not exist in this diagram", id)
+	for i, name := range ids {
+		id, err := finder.ID(name)
+		if err != nil {
+			return nil, err
 		}
+		ids[i] = id
+		at := index[id]
 		if seen[id] {
-			return nil, Invalidf("element %q is listed twice", id)
+			return nil, Invalidf("%q is listed twice; name each element once.", name)
 		}
 		if els[at].Str("containerId") != "" {
-			return nil, Invalidf("element %q is a label; arrange its container instead", id)
+			return nil, Invalidf("%q is the label of another element. Arrange the element it belongs to instead.", name)
 		}
 		seen[id] = true
 		boxes = append(boxes, els[at].Bounds())
 	}
 	if len(ids) < 2 {
-		return nil, Invalidf("at least two element ids are needed")
+		return nil, Invalidf("Arranging needs at least two elements.")
 	}
 
 	target := arranged(boxes, action, o)

@@ -23,7 +23,9 @@ A new tool goes: domain rule → `port.Diagrams` method → `service` → `inter
 
 ## Conventions
 
-- Tool errors go through `wrap` in the MCP adapter, which returns the JSON envelope of `internal/toolkit`. Bad input is `diagram.Invalidf`.
+- People read the errors: write a plain sentence that says what to do next. Tool errors go through `wrap` in the MCP adapter; bad input is `diagram.Invalidf`.
+- Input is forgiving: everyday words, and labels in place of ids, are handled in `internal/domain/diagram/friendly.go`. Replies in words are in `words.go`.
+- `internal/adapter/secondary/svg` ports rough.js. The order of random calls matters; `parity_test.go` compares it with the original.
 - Tests use the standard `testing` package only. Secondary adapters of one port share one contract test.
 - Checkpoints are immutable for the model: editing tools save under a new id. Only the viewer overwrites one.
 - stdout is the MCP stream; log to stderr only.

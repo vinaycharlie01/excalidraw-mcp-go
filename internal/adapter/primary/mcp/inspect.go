@@ -2,6 +2,8 @@ package mcp
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -76,7 +78,12 @@ func (t *Tools) describe(ctx context.Context, _ *mcp.CallToolRequest, in describ
 	out.Elements = sum.Elements[:min(limit, len(sum.Elements))]
 	out.Connections = sum.Connections[:min(limit, len(sum.Connections))]
 
-	return nil, out, nil
+	msg := out.String()
+	if out.Truncated {
+		msg += fmt.Sprintf("\n\nThis is only the first part; pass a limit above %d to see more.", limit)
+	}
+
+	return text(msg), out, nil
 }
 
 type validateInput struct {
@@ -97,7 +104,31 @@ func (t *Tools) validate(ctx context.Context, _ *mcp.CallToolRequest, in validat
 	// Errors sort first, so the first issue decides.
 	valid := len(issues) == 0 || issues[0].Severity != diagram.SeverityError
 
-	return nil, &validateOutput{Valid: valid, Issues: issues}, nil
+	return text(verdict(issues, valid)), &validateOutput{Valid: valid, Issues: issues}, nil
+}
+
+func verdict(issues []diagram.Issue, valid bool) string {
+	var b strings.Builder
+	switch {
+	case len(issues) == 0:
+		return "The diagram looks good; there is nothing to fix."
+	case valid:
+		b.WriteString("The diagram works, but some things could be easier to read:")
+	default:
+		b.WriteString("The diagram has problems that need fixing:")
+	}
+	for _, i := range issues {
+		b.WriteString("\n- ")
+		if i.ElementID != "" {
+			b.WriteString(i.ElementID + ": ")
+		}
+		b.WriteString(i.Message)
+		if i.Severity == diagram.SeverityError {
+			b.WriteString(" (must fix)")
+		}
+	}
+
+	return b.String()
 }
 
 type compareInput struct {
@@ -111,7 +142,7 @@ func (t *Tools) compare(ctx context.Context, _ *mcp.CallToolRequest, in compareI
 		return nil, nil, wrap(err)
 	}
 
-	return nil, &d, nil
+	return text(d.String()), &d, nil
 }
 
 type listInput struct {
@@ -146,5 +177,22 @@ func (t *Tools) listCheckpoints(ctx context.Context, _ *mcp.CallToolRequest, in 
 		})
 	}
 
-	return nil, out, nil
+	return text(saved(out)), out, nil
+}
+
+func saved(l *listOutput) string {
+	if len(l.Checkpoints) == 0 {
+		return "There are no saved diagrams yet."
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "Saved diagrams, newest first (%d of %d):", len(l.Checkpoints), l.Total)
+	for _, c := range l.Checkpoints {
+		title := c.Title
+		if title == "" {
+			title = "Untitled"
+		}
+		fmt.Fprintf(&b, "\n- %s: %d elements, saved %s, id %s", title, c.Elements, c.SavedAt, c.CheckpointID)
+	}
+
+	return b.String()
 }

@@ -76,8 +76,8 @@ func TestGraph_Layout_Invalid(t *testing.T) {
 	}{
 		{"empty", Graph{}},
 		{"duplicate node", Graph{Nodes: []Node{{ID: "a"}, {ID: "a"}}}},
-		{"unknown edge end", Graph{Nodes: a, Edges: []Edge{{From: "a", To: "b"}}}},
-		{"unknown group", Graph{Nodes: []Node{{ID: "a", Group: "g"}}}},
+		{"typo in edge end", Graph{Nodes: []Node{{ID: "database"}}, Edges: []Edge{{From: "database", To: "databse"}}}},
+		{"no edge end", Graph{Nodes: a, Edges: []Edge{{From: "a"}}}},
 		{"group cycle", Graph{Nodes: a, Groups: []Group{{ID: "g", Parent: "h"}, {ID: "h", Parent: "g"}}}},
 		{"unknown shape", Graph{Nodes: []Node{{ID: "a", Shape: "star"}}}},
 		{"unknown color", Graph{Nodes: []Node{{ID: "a", Color: "mauve"}}}},

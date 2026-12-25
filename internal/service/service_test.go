@@ -62,7 +62,7 @@ func (f *fakes) Share(_ context.Context, doc []byte) (string, error) {
 
 func (f *fakes) Fetch(context.Context, string) ([]byte, error) { return f.shared, nil }
 
-func (f *fakes) Render([]diagram.Element) ([]byte, error) { return []byte("<svg/>"), nil }
+func (f *fakes) Render([]diagram.Element, bool) ([]byte, error) { return []byte("<svg/>"), nil }
 
 func (f *fakes) Write(_ context.Context, name string, data []byte) (string, error) {
 	f.files[name] = string(data)

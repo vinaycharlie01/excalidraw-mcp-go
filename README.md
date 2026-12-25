@@ -14,7 +14,7 @@ The viewer is a web page, so the code that runs *inside the browser* is still Ja
 | `create_view` | Draw a JSON array of Excalidraw elements, streamed as they arrive |
 | `create_from_mermaid` ★ | Convert a Mermaid flowchart or sequence diagram |
 | `create_graph` ★ | Lay out nodes, edges and nested groups automatically; no coordinates needed |
-| `update_elements` ★ | Change or delete elements by id. Labels and connected arrows follow |
+| `update_elements` ★ | Change or delete elements, named by id or by the text on them. Labels and connected arrows follow |
 | `arrange_elements` ★ | Align, distribute or lay out elements in a grid |
 | `import_diagram` ★ | Open a `.excalidraw` document or an excalidraw.com share link |
 | `describe_diagram` ★ | List elements and connections, including the user's own edits |
@@ -27,6 +27,15 @@ The viewer is a web page, so the code that runs *inside the browser* is still Ja
 | `export_to_excalidraw`, `save_checkpoint`, `read_checkpoint` | Used by the viewer; hidden from the model |
 
 ★ not in the original server.
+
+## Made for people
+
+- **Say it in your own words.** "Make *Login* light green" works: elements are found by their text, colors and shapes by everyday names ("grey", "circle", "decision", "left to right").
+- **Connections are enough.** `create_graph` adds boxes that are only mentioned in a connection, and asks "Did you mean …?" on a likely typo.
+- **Answers you can read.** Describing, comparing and checking a diagram give sentences ("*Login* was moved and recolored") next to the structured data.
+- **Nothing is lost.** Each change by the assistant is saved as a new version, and the earlier one stays available.
+- **Ready-made requests.** Clients that support MCP prompts offer *Draw something*, *Explain a project* and *Tidy up my diagram*.
+- **The real look.** SVG exports use the same strokes as Excalidraw 0.18. A test compares them with the output of the original library.
 
 Every drawing tool returns a `checkpointId` that the other tools accept. Editing tools save under a new id, so earlier versions stay available.
 
@@ -108,15 +117,7 @@ The HTTP server has **no authentication**. It listens on localhost and refuses c
 
 ## Errors
 
-Every tool error is a JSON envelope: `{"error":{"code":"not_found","message":"..."}}`.
-
-| Code | Meaning |
-| --- | --- |
-| `invalid_input` | The arguments are wrong; the message says how |
-| `not_found` | No such checkpoint or shared diagram |
-| `not_configured` | The operator did not enable this feature |
-| `too_large` | A diagram exceeds the 5 MB limit |
-| `timeout`, `upstream_error` | excalidraw.com, Redis or the disk failed |
+Errors are plain sentences that say what went wrong and what to do about it, for example: `There is nothing called "Databse" in this diagram. Did you mean "Database"? Use describe_diagram to see what it contains.`
 
 ## Architecture
 
@@ -134,7 +135,7 @@ internal/
   adapter/secondary/checkpoint      file, memory and Redis stores
   adapter/secondary/excalidrawcom   encrypted share links
   adapter/secondary/exportdir       files in one directory
-  adapter/secondary/svg             SVG renderer
+  adapter/secondary/svg             SVG renderer, a port of rough.js and Excalidraw's export
   config, logging, toolkit, transport
 web/ui                          viewer source; web/dist is generated and embedded
 web/uibuild                     the viewer's bundler, in Go
@@ -142,11 +143,13 @@ web/uibuild                     the viewer's bundler, in Go
 
 ## Differences from the original server
 
+- Freehand pen strokes have an even width in SVG exports, and images are drawn as an empty frame.
 - stdio is the default transport; the original starts HTTP unless given `--stdio`.
 - HTTP listens on localhost and refuses unknown browser origins; the original listens on all interfaces and allows any origin.
 - Diagrams are saved in the user's cache directory instead of the shared temporary one.
 - A `delete` element also removes the element from the saved diagram, so it does not reappear on the next restore.
-- Errors are JSON envelopes.
+- Replies, errors and tool descriptions are reworded in plain language.
+- `export_diagram` renders SVG on the server. The original exports only through the viewer.
 
 The checkpoint format, Redis keys and share links are compatible with the original.
 
